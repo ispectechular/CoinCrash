@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>💰 COIN CRASH</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body {
+  width:100%; height:100%; overflow:hidden;
+  background:#07070f;
+  font-family:'Fredoka One','Arial Black',sans-serif;
+  touch-action:none; user-select:none; -webkit-user-select:none;
+}
+canvas { position:fixed; top:0; left:0; width:100%; height:100%; display:block; }
+
+.screen {
+  position:fixed; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  z-index:100; background:rgba(7,7,15,0.94); backdrop-filter:blur(6px);
+}
+.screen.hidden { display:none; }
+
+.game-title { font-size:clamp(54px,13vw,110px); line-height:0.95; text-align:center; }
+.how-to { display:flex; flex-direction:column; gap:7px; margin:12px 0 20px; text-align:center; padding:0 20px; }
+.how-to span { font-size:clamp(13px,2.7vw,20px); color:rgba(255,255,255,0.58); }
+.item-preview { display:flex; gap:clamp(10px,2.5vw,22px); margin:10px 0 4px; flex-wrap:wrap; justify-content:center; }
+.ip { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:clamp(11px,2vw,15px); }
+.ip span:first-child { font-size:clamp(26px,6vw,46px); animation:ipBounce 1.3s ease-in-out infinite; }
+.ip:nth-child(2) span:first-child { animation-delay:.2s; }
+.ip:nth-child(3) span:first-child { animation-delay:.4s; }
+.ip:nth-child(4) span:first-child { animation-delay:.6s; }
+@keyframes ipBounce { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);} }
+
+.big-btn {
+  padding:15px 54px; font-family:'Fredoka One',sans-serif;
+  font-size:clamp(22px,5vw,34px); border:none;
+  border-radius:100px; cursor:pointer; letter-spacing:1px;
+  transition:transform .08s; animation:btnPop 1s ease-in-out infinite;
+}
+.big-btn:active { transform:scale(0.9) !important; }
+@keyframes btnPop { 0%,100%{transform:scale(1);} 50%{transform:scale(1.06);} }
+
+.score-big { font-size:clamp(60px,15vw,112px); line-height:1.05; text-align:center; }
+.grade-txt { font-size:clamp(20px,4.5vw,36px); text-align:center; margin-bottom:4px; }
+.stats-row { display:flex; gap:22px; margin:8px 0 22px; flex-wrap:wrap; justify-content:center; }
+.stat { text-align:center; }
+.stat strong { font-size:clamp(22px,5vw,38px); display:block; }
+.stat small { font-size:clamp(10px,2vw,15px); color:rgba(255,255,255,0.4); }
+
+.bg-blobs { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:1; }
+.bg-blob { position:absolute; border-radius:50%; filter:blur(72px); opacity:0.08; animation:blobDrift linear infinite; }
+@keyframes blobDrift {
+  0%  {transform:translate(0,0) scale(1);}   33% {transform:translate(50px,-70px) scale(1.1);}
+  66% {transform:translate(-35px,40px) scale(.93);} 100%{transform:translate(0,0) scale(1);}
+}
+
+#jackpotBanner {
+  position:fixed; top:66px; left:0; right:0; z-index:80;
+  display:flex; flex-direction:column; align-items:center; pointer-events:none;
+  opacity:0; transform:translateY(-16px); transition:opacity .15s,transform .15s;
+}
+#jackpotBanner.show { opacity:1; transform:translateY(0); }
+#jackpotText {
+  font-size:clamp(30px,7.5vw,68px); text-align:center; line-height:1.1;
+  color:#ffe94d; text-shadow:0 0 24px #ffe94d,0 0 48px #ffe94d55;
+  letter-spacing:2px;
+}
+#jackpotSub { font-size:clamp(13px,3vw,24px); color:#ff9500; text-shadow:0 0 12px #ff9500; margin-top:2px; }
+</style>
+</head>
+<body>
+<canvas id="gc"></canvas>
+
+<div class="bg-blobs" id="bgBlobs">
+  <div class="bg-blob" style="width:320px;height:320px;background:#ffe94d;top:5%;left:8%;animation-duration:10s;"></div>
+  <div class="bg-blob" style="width:280px;height:280px;background:#ff2d78;top:60%;left:70%;animation-duration:13s;animation-delay:-4s;"></div>
+  <div class="bg-blob" style="width:240px;height:240px;background:#cc44ff;top:42%;left:40%;animation-duration:11s;animation-delay:-7s;"></div>
+  <div class="bg-blob" style="width:200px;height:200px;background:#ff9500;top:72%;left:4%;animation-duration:15s;animation-delay:-2s;"></div>
+</div>
+
+<div id="jackpotBanner">
+  <div id="jackpotText">💰 JACKPOT WAVE! 💰</div>
+  <div id="jackpotSub">x2 POINTS — GRAB IT ALL!</div>
+</div>
+
+<div id="startScreen" class="screen">
+  <div class="game-title">
+    <div style="color:#ffe94d;text-shadow:0 0 28px #ffe94d,0 0 56px #ffe94d44">💰 COIN</div>
+    <div style="color:#ff9500;text-shadow:0 0 28px #ff9500,0 0 56px #ff950044">CRASH</div>
+  </div>
+  <div class="item-preview">
+    <div class="ip"><span>🪙</span><span style="color:#ffe94d">+10</span></div>
+    <div class="ip"><span>💎</span><span style="color:#00e5ff">+25</span></div>
+    <div class="ip"><span>💰</span><span style="color:#aaff00">+40</span></div>
+    <div class="ip"><span>💣</span><span style="color:#ff2d78">−LIFE</span></div>
+  </div>
+  <div class="how-to">
+    <span>👆 Tap <strong>coins, gems & bags</strong> as they fall</span>
+    <span>💣 <strong>Avoid bombs</strong> — they cost a life</span>
+    <span>⚡ Gets <strong>faster & crazier</strong> as time runs out</span>
+    <span>💰 Every 15s — a <strong style="color:#ffe94d">JACKPOT WAVE</strong> erupts!</span>
+  </div>
+  <button class="big-btn" id="startBtn" style="background:#ffe94d;color:#07070f;box-shadow:0 0 24px #ffe94d88;">
+    💰 LET IT CRASH!
+  </button>
+</div>
+
+<div id="gameoverScreen" class="screen hidden">
+  <div class="game-title" style="font-size:clamp(36px,9vw,76px);">
+    <div style="color:#ffe94d;text-shadow:0 0 28px #ffe94d">💰 FINAL HAUL</div>
+  </div>
+  <div class="score-big" id="finalScore" style="color:#ff9500;text-shadow:0 0 20px #ff9500"></div>
+  <div class="grade-txt" id="gradeText"></div>
+  <div class="stats-row">
+    <div class="stat"><strong id="statCaught"  style="color:#ffe94d">0</strong><small>collected</small></div>
+    <div class="stat"><strong id="statBombs"   style="color:#ff2d78">0</strong><small>bombs hit</small></div>
+    <div class="stat"><strong id="statStreak"  style="color:#cc44ff">0</strong><small>best streak</small></div>
+    <div class="stat"><strong id="statJackpot" style="color:#00e5ff">0</strong><small>jackpot pts</small></div>
+  </div>
+  <button class="big-btn" id="restartBtn" style="background:#ff9500;color:#07070f;box-shadow:0 0 24px #ff950088;">
+    🔄 CRASH AGAIN!
+  </button>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  PERFORMANCE STRATEGY — read before editing!
+//  • shadowBlur = NEVER used during gameplay (biggest GPU killer on canvas)
+//  • Background = pre-rendered to offscreen canvas, drawn with one drawImage()
+//  • Particles = hard-capped at MAX_PARTICLES, flat circles only
+//  • Items = flat fill + stroke only, no per-frame gradients
+//  • Floaters = stroke outline replaces shadowBlur for text depth
+//  • Max items on screen = MAX_ITEMS hard cap
+// ─────────────────────────────────────────────
+
+const canvas = document.getElementById('gc');
+const ctx    = canvas.getContext('2d');
+let W=0, H=0;
+function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+resize();
+
+// ── Pre-baked background (grid + scanlines drawn ONCE) ──
+let bgCache=null;
+function buildBG(){
+  bgCache=document.createElement('canvas');
+  bgCache.width=W; bgCache.height=H;
+  const b=bgCache.getContext('2d');
+  b.fillStyle='#07070f'; b.fillRect(0,0,W,H);
+  b.strokeStyle='rgba(255,255,255,0.022)'; b.lineWidth=1;
+  for(let x=0;x<W;x+=48){b.beginPath();b.moveTo(x,0);b.lineTo(x,H);b.stroke();}
+  for(let y=0;y<H;y+=48){b.beginPath();b.moveTo(0,y);b.lineTo(W,y);b.stroke();}
+  // Scanlines baked in — free at draw time
+  b.fillStyle='rgba(0,0,0,0.028)';
+  for(let y=0;y<H;y+=4) b.fillRect(0,y,W,2);
+}
+buildBG();
+window.addEventListener('resize',()=>{resize();buildBG();});
+
+// ── Constants ──
+const GAME_TIME     = 60;
+const LIVES_MAX     = 3;
+const MAX_PARTICLES = 55;
+const MAX_ITEMS     = 16;
+const JACKPOT_TIMES = [45,30,15];
+const JACKPOT_DUR   = 2800;
+
+// ── Item definitions ──
+const ITEM_TYPES=[
+  {id:'coin', emoji:'🪙',val:10,color:'#ffe94d',w:36,good:true},
+  {id:'gem',  emoji:'💎',val:25,color:'#00e5ff',w:17,good:true},
+  {id:'star', emoji:'⭐',val:15,color:'#ffe94d',w:22,good:true},
+  {id:'bag',  emoji:'💰',val:40,color:'#aaff00',w:10,good:true},
+  {id:'orb',  emoji:'🔮',val:20,color:'#cc44ff',w:14,good:true},
+  {id:'bomb', emoji:'💣',val:0, color:'#ff2d78',w:13,good:false},
+  {id:'skull',emoji:'💀',val:0, color:'#ff2d78',w:7, good:false},
+  {id:'fake', emoji:'🪙',val:0, color:'#664400',w:8, good:false,fake:true},
+];
+
+// ── Helpers ──
+function rand(a,b){return a+Math.random()*(b-a);}
+function randi(a,b){return Math.floor(rand(a,b));}
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function lerp(a,b,t){return a+(b-a)*t;}
+function getDiff(){return clamp(1-timeLeft/GAME_TIME,0,1);}
+
+function weightedPick(goodOnly){
+  const diff=getDiff();
+  const pool=goodOnly?ITEM_TYPES.filter(t=>t.good):ITEM_TYPES;
+  const total=pool.reduce((s,t)=>s+(t.good?t.w:t.w*(1+diff*2.2)),0);
+  let r=Math.random()*total;
+  for(const t of pool){const w=t.good?t.w:t.w*(1+diff*2.2);r-=w;if(r<=0)return t;}
+  return pool[0];
+}
+
+// ── State ──
+let state='start';
+let score,lives,timeLeft,timerAccum;
+let streak,maxStreak,totalCaught,totalBombs,jackpotScore;
+let items,particles,floaters;
+let spawnTimer;
+let shakeAmt,shakeX,shakeY;
+let badFlash,goodFlash,goodFlashColor;
+let jackpotActive,jackpotTimer,jackpotTriggered,lastJackpotScore;
+let lastTime,animId;
+
+function initGame(){
+  score=0;lives=LIVES_MAX;timeLeft=GAME_TIME;timerAccum=0;
+  streak=0;maxStreak=0;totalCaught=0;totalBombs=0;jackpotScore=0;
+  items=[];particles=[];floaters=[];
+  spawnTimer=0;shakeAmt=shakeX=shakeY=0;
+  badFlash=0;goodFlash=0;goodFlashColor='#ffe94d';
+  jackpotActive=false;jackpotTimer=0;jackpotTriggered=new Set();lastJackpotScore=0;
+}
+
+// ── ITEM — flat rendering, zero shadowBlur ──
+class Item{
+  constructor(goodOnly=false){
+    const def=weightedPick(jackpotActive||goodOnly);
+    this.def=def;this.good=def.good;this.fake=!!def.fake;
+    this.color=def.color;this.emoji=def.emoji;this.val=def.val;this.id=def.id;
+    const diff=getDiff();
+    this.r=clamp(rand(20,36)-diff*6,18,36);
+    if(def.id==='bag') this.r=Math.min(this.r+6,42);
+    this.x=rand(this.r+10,W-this.r-10);
+    this.y=-this.r-rand(0,28);
+    this.vy=lerp(150,490,diff)+rand(-20,40);
+    this.vx=rand(-14,14);
+    this.wobble=rand(0,Math.PI*2);
+    this.alive=true;this.tapped=false;this.tapAnim=0;
+    this.scale=0; // pop-in
+  }
+  update(dt){
+    this.wobble+=0.005*dt;
+    if(!this.tapped){
+      this.y+=this.vy*(dt/1000);
+      this.x+=this.vx*(dt/1000);
+      this.x=clamp(this.x,this.r,W-this.r);
+      if(this.vx>0&&this.x>=W-this.r)this.vx*=-1;
+      if(this.vx<0&&this.x<=this.r)  this.vx*=-1;
+      if(this.y>H+this.r*2){this.alive=false;if(this.good)streak=0;return;}
+      if(this.scale<1)this.scale=Math.min(1,this.scale+dt/160);
+    }else{
+      this.tapAnim+=dt;
+      if(this.tapAnim>180)this.alive=false;
+    }
+  }
+  draw(){
+    if(!this.alive)return;
+    const s=this.tapped?1:this.scale;
+    const wobR=this.r*(1+Math.sin(this.wobble)*0.05)*s;
+    if(wobR<2)return;
+    ctx.save();
+    ctx.translate(this.x,this.y);
+    if(this.tapped){
+      const t=clamp(this.tapAnim/180,0,1);
+      ctx.scale(1+t*0.85,1+t*0.85);
+      ctx.globalAlpha=Math.max(0,1-t);
+    }
+    // Flat body
+    ctx.beginPath();ctx.arc(0,0,wobR,0,Math.PI*2);
+    ctx.fillStyle=this.fake?'#331100':this.good?this.color+'40':'#2a0008';
+    ctx.fill();
+    // Colored ring
+    ctx.strokeStyle=this.fake?'#885500':this.good?this.color:'#ff2d78';
+    ctx.lineWidth=2.5;ctx.stroke();
+    // Cheap specular dot
+    ctx.beginPath();ctx.arc(-wobR*.26,-wobR*.28,wobR*.2,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.17)';ctx.fill();
+    // Jackpot pulse ring (stroke only)
+    if(jackpotActive&&this.good&&!this.tapped){
+      ctx.globalAlpha=0.65+Math.sin(this.wobble*3)*0.25;
+      ctx.strokeStyle='#ffe94d';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,0,wobR+7,0,Math.PI*2);ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    // Fake X
+    if(this.fake){
+      ctx.globalAlpha=0.55;ctx.strokeStyle='#ff4422';ctx.lineWidth=2.5;
+      const x2=wobR*.32;
+      ctx.beginPath();ctx.moveTo(-x2,-x2);ctx.lineTo(x2,x2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x2,-x2);ctx.lineTo(-x2,x2);ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    // Emoji
+    ctx.font=`${Math.round(wobR*1.1)}px serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(this.emoji,0,wobR*.07);
+    ctx.restore();
+  }
+  hitTest(px,py){return!this.tapped&&this.alive&&Math.hypot(px-this.x,py-this.y)<=this.r+12;}
+}
+
+// ── PARTICLE — flat circles, hard capped ──
+class Particle{
+  constructor(x,y,r,color,vx,vy){
+    this.x=x;this.y=y;this.r=r;this.color=color;
+    this.vx=vx;this.vy=vy;this.life=1;
+    this.decay=rand(0.028,0.058);this.gravity=0.22;
+  }
+  update(){this.x+=this.vx;this.y+=this.vy;this.vy+=this.gravity;this.vx*=.97;this.life-=this.decay;}
+  draw(){
+    ctx.globalAlpha=Math.max(0,this.life);
+    ctx.fillStyle=this.color;
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fill();
+  }
+}
+function addParticles(x,y,color,n){
+  const space=MAX_PARTICLES-particles.length;
+  const count=Math.min(n,space);
+  for(let i=0;i<count;i++){
+    const a=rand(0,Math.PI*2),spd=rand(2,7);
+    particles.push(new Particle(x,y,rand(2,5),color,Math.cos(a)*spd,Math.sin(a)*spd-2.5));
+  }
+  if(particles.length<MAX_PARTICLES){
+    const a=rand(0,Math.PI*2);
+    particles.push(new Particle(x,y,rand(1.5,3),'#ffffff',Math.cos(a)*5,Math.sin(a)*5-2));
+  }
+}
+
+// ── FLOATER ──
+class Floater{
+  constructor(x,y,text,color,big=false){
+    this.x=x;this.y=y;this.text=text;this.color=color;
+    this.life=1;this.vy=-2.8;this.size=big?40:24;
+  }
+  update(){this.y+=this.vy;this.vy*=.91;this.life-=0.019;}
+  draw(){
+    if(this.life<=0)return;
+    ctx.globalAlpha=Math.max(0,this.life);
+    ctx.font=`bold ${this.size}px 'Fredoka One',cursive`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=3.5;ctx.strokeStyle='#00000099';
+    ctx.strokeText(this.text,this.x,this.y);
+    ctx.fillStyle=this.color;ctx.fillText(this.text,this.x,this.y);
+    ctx.globalAlpha=1;
+  }
+}
+
+// ── INPUT ──
+function handleTap(px,py){
+  if(state!=='playing')return;
+  for(let i=items.length-1;i>=0;i--){
+    const item=items[i];
+    if(item.hitTest(px,py)){
+      item.tapped=true;
+      if(item.good){
+        const mult=jackpotActive?2:(streak>=10?3:streak>=6?2:1);
+        const pts=item.val*mult;
+        score+=pts;if(jackpotActive)jackpotScore+=pts;
+        streak++;totalCaught++;if(streak>maxStreak)maxStreak=streak;
+        addParticles(item.x,item.y,item.color,jackpotActive?16:9);
+        goodFlash=jackpotActive?0.16:0.07;goodFlashColor=item.color;
+        if(jackpotActive)shakeAmt=Math.max(shakeAmt,4);
+        let txt=jackpotActive?`💰+${pts}!!`:`+${pts}`;
+        if(!jackpotActive&&streak===6) txt=`⚡x2 +${pts}`;
+        if(!jackpotActive&&streak===10)txt=`🔥x3 +${pts}`;
+        floaters.push(new Floater(item.x,item.y-item.r-8,txt,jackpotActive?'#ffe94d':item.color,jackpotActive||streak>=6));
+      }else{
+        lives=Math.max(0,lives-1);totalBombs++;streak=0;
+        addParticles(item.x,item.y,'#ff2d78',12);
+        shakeAmt=Math.max(shakeAmt,16);badFlash=0.48;
+        floaters.push(new Floater(item.x,item.y-item.r-8,item.fake?'🎭 FAKE!':item.id==='bomb'?'💥 BOOM!':'💀 OUCH!','#ff2d78',true));
+        if(lives<=0){state='dying';setTimeout(()=>endGame(),600);}
+      }
+      return;
+    }
+  }
+}
+canvas.addEventListener('mousedown',e=>handleTap(e.clientX,e.clientY));
+canvas.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches)handleTap(t.clientX,t.clientY);},{passive:false});
+window.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&state!=='playing')startGame();});
+
+// ── JACKPOT ──
+function triggerJackpot(){
+  jackpotActive=true;jackpotTimer=0;lastJackpotScore=score;
+  document.getElementById('jackpotBanner').classList.add('show');
+  shakeAmt=Math.max(shakeAmt,10);
+  goodFlash=0.25;goodFlashColor='#ffe94d';
+  const space=MAX_ITEMS-items.length;
+  for(let i=0;i<Math.min(7,space);i++)items.push(new Item(true));
+}
+function endJackpot(){
+  jackpotActive=false;
+  document.getElementById('jackpotBanner').classList.remove('show');
+  const earned=score-lastJackpotScore;
+  if(earned>0)floaters.push(new Floater(W/2,H*.42,`💰 JACKPOT +${earned}`,'#ffe94d',true));
+}
+
+// ── HUD — no shadowBlur, uses stroke for depth ──
+function drawHUD(){
+  ctx.save();ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(7,7,15,0.9)';ctx.fillRect(0,0,W,56);
+
+  // Score
+  const fs=clamp(H*.054,26,40);
+  ctx.font=`${fs}px 'Fredoka One',cursive`;
+  ctx.textBaseline='middle';ctx.textAlign='left';
+  ctx.lineWidth=3;ctx.strokeStyle='#00000077';
+  ctx.strokeText(score,16,28);ctx.fillStyle='#ffe94d';ctx.fillText(score,16,28);
+
+  // Lives
+  const ls=clamp(H*.044,20,30);
+  ctx.font=`${ls}px serif`;ctx.textAlign='center';
+  for(let i=0;i<LIVES_MAX;i++){
+    ctx.globalAlpha=i<lives?1:0.18;
+    ctx.fillText('❤️',W/2+(i-(LIVES_MAX-1)/2)*34,28);
+  }
+  ctx.globalAlpha=1;
+
+  // Timer
+  const lowTime=timeLeft<=10;
+  const tc=lowTime?'#ff2d78':timeLeft<=20?'#ff9500':'rgba(255,255,255,0.85)';
+  const ts=clamp(H*.05,24,38);
+  ctx.font=`${ts}px 'Fredoka One',cursive`;ctx.textAlign='right';
+  ctx.lineWidth=3;ctx.strokeStyle='#00000077';
+  ctx.strokeText(`${Math.ceil(timeLeft)}s`,W-14,28);
+  ctx.fillStyle=tc;ctx.fillText(`${Math.ceil(timeLeft)}s`,W-14,28);
+
+  // Streak
+  if(streak>=3){
+    const sc=streak>=10?'#ffe94d':streak>=6?'#ff9500':'#cc44ff';
+    const st=streak>=10?`🔥x3 STREAK`:streak>=6?`⚡x2 STREAK`:`✨ ${streak} STREAK`;
+    ctx.font=`${clamp(H*.03,14,21)}px 'Fredoka One',cursive`;
+    ctx.textAlign='left';ctx.textBaseline='top';
+    ctx.strokeText(st,14,60);ctx.fillStyle=sc;ctx.fillText(st,14,60);
+  }
+
+  // Jackpot timer bar
+  if(jackpotActive){
+    const pct=1-clamp(jackpotTimer/JACKPOT_DUR,0,1);
+    const bW=clamp(W*.5,120,320);const bX=(W-bW)/2;
+    ctx.fillStyle='rgba(255,233,77,0.14)';ctx.fillRect(bX,56,bW,5);
+    ctx.fillStyle='#ffe94d';ctx.fillRect(bX,56,bW*pct,5);
+  }
+  ctx.restore();
+}
+
+// ── END GAME ──
+function endGame(){
+  state='gameover';
+  if(animId)cancelAnimationFrame(animId);
+  document.getElementById('jackpotBanner').classList.remove('show');
+  // Lightweight confetti
+  const cols=['#ffe94d','#ff9500','#ff2d78','#aaff00','#cc44ff','#00e5ff'];
+  for(let i=0;i<70;i++){
+    const a=rand(0,Math.PI*2),spd=rand(3,9);
+    particles.push(new Particle(rand(W*.1,W*.9),rand(-30,H*.3),rand(4,9),cols[randi(0,cols.length)],Math.cos(a)*spd,Math.sin(a)*spd-4));
+  }
+  const grades=[
+    [1400,'🏆 GOLD RUSH LEGEND!','#ffe94d'],
+    [900, '💰 MONEY MAGNET!!',  '#aaff00'],
+    [550, '💎 GEM COLLECTOR!',  '#00e5ff'],
+    [300, '⭐ SOLID HAUL!',     '#cc44ff'],
+    [120, '🪙 KEEP GRABBING!',  '#ff9500'],
+    [0,   '💣 BOMB MAGNET!',    '#ff2d78'],
+  ];
+  const [,gTxt,gCol]=grades.find(([m])=>score>=m);
+  const fs=document.getElementById('finalScore');
+  fs.textContent=score;fs.style.color=gCol;fs.style.textShadow=`0 0 20px ${gCol}`;
+  document.getElementById('gradeText').textContent=gTxt;
+  document.getElementById('gradeText').style.color=gCol;
+  document.getElementById('gradeText').style.textShadow=`0 0 14px ${gCol}`;
+  document.getElementById('statCaught').textContent=totalCaught;
+  document.getElementById('statBombs').textContent=totalBombs;
+  document.getElementById('statStreak').textContent=maxStreak;
+  document.getElementById('statJackpot').textContent=jackpotScore;
+  document.getElementById('gameoverScreen').classList.remove('hidden');
+  document.getElementById('bgBlobs').style.display='';
+  lastTime=performance.now();
+  (function confLoop(now){
+    const dt2=Math.min(now-lastTime,50);lastTime=now;
+    particles=particles.filter(p=>{p.update();return p.life>0;});
+    if(bgCache)ctx.drawImage(bgCache,0,0);else{ctx.fillStyle='#07070f';ctx.fillRect(0,0,W,H);}
+    ctx.save();ctx.shadowBlur=0;
+    particles.forEach(p=>{p.draw();});
+    ctx.globalAlpha=1;ctx.restore();
+    if(particles.length>0)requestAnimationFrame(confLoop);
+  })(performance.now());
+}
+
+// ── MAIN LOOP ──
+function loop(now){
+  const dt=Math.min(now-(lastTime??now),50);
+  lastTime=now;
+
+  if(state==='playing'){
+    timerAccum+=dt;
+    if(timerAccum>=1000){
+      timeLeft=Math.max(0,timeLeft-1);timerAccum-=1000;
+      if(timeLeft<=0){endGame();return;}
+    }
+    // Jackpot
+    if(!jackpotActive){
+      for(const jt of JACKPOT_TIMES){
+        if(!jackpotTriggered.has(jt)&&timeLeft<=jt&&timeLeft>jt-2){
+          jackpotTriggered.add(jt);triggerJackpot();break;
+        }
+      }
+    }else{
+      jackpotTimer+=dt;
+      if(jackpotTimer>=JACKPOT_DUR)endJackpot();
+    }
+    // Spawn
+    const diff=getDiff();
+    const urgency=timeLeft<=10?(1-timeLeft/10)*0.45:0;
+    const spawnInt=jackpotActive
+      ?clamp(110-diff*45,65,110)
+      :clamp(860-diff*620-urgency*160,230,860);
+    spawnTimer+=dt;
+    if(spawnTimer>=spawnInt&&items.length<MAX_ITEMS){
+      spawnTimer-=spawnInt;
+      items.push(new Item());
+      if(diff>0.72&&Math.random()<0.32&&items.length<MAX_ITEMS)items.push(new Item());
+    }
+    // Shake
+    if(shakeAmt>0){
+      shakeX=(Math.random()-.5)*shakeAmt;shakeY=(Math.random()-.5)*shakeAmt;
+      shakeAmt*=.78;if(shakeAmt<.4)shakeAmt=shakeX=shakeY=0;
+    }
+    if(badFlash>0) badFlash -=0.03;
+    if(goodFlash>0)goodFlash-=0.04;
+  }
+
+  // Updates
+  items    =items.filter(it=>{it.update(dt);return it.alive;});
+  particles=particles.filter(p=>{p.update();return p.life>0;});
+  floaters =floaters.filter(f=>{f.update();return f.life>0;});
+
+  // ── DRAW ──
+  // 1. Pre-baked BG (one call, no loops)
+  if(bgCache)ctx.drawImage(bgCache,0,0);
+  else{ctx.fillStyle='#07070f';ctx.fillRect(0,0,W,H);}
+
+  // 2. Flash overlays (cheap flat fills)
+  if(badFlash>0){ctx.fillStyle=`rgba(255,0,0,${badFlash*.42})`;ctx.fillRect(0,0,W,H);}
+  if(goodFlash>0){ctx.globalAlpha=goodFlash*.16;ctx.fillStyle=goodFlashColor;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}
+  if(jackpotActive){ctx.fillStyle=`rgba(255,196,0,${0.05+Math.sin(jackpotTimer*.01)*.025})`;ctx.fillRect(0,0,W,H);}
+
+  // 3. Game objects — ALL shadowBlur=0
+  ctx.save();
+  ctx.shadowBlur=0;
+  if(shakeAmt>0)ctx.translate(shakeX,shakeY);
+  items.forEach(it=>it.draw());
+  ctx.restore();
+
+  // 4. Particles batch
+  ctx.save();ctx.shadowBlur=0;
+  particles.forEach(p=>p.draw());
+  ctx.globalAlpha=1;ctx.restore();
+
+  // 5. Floaters
+  ctx.save();ctx.shadowBlur=0;
+  floaters.forEach(f=>f.draw());
+  ctx.restore();
+
+  // 6. HUD (outside shake, no shadowBlur)
+  if(state==='playing'||state==='dying')drawHUD();
+
+  animId=requestAnimationFrame(loop);
+}
+
+// ── START ──
+function startGame(){
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('gameoverScreen').classList.add('hidden');
+  document.getElementById('bgBlobs').style.display='none';
+  document.getElementById('jackpotBanner').classList.remove('show');
+  if(animId)cancelAnimationFrame(animId);
+  initGame();state='playing';
+  lastTime=performance.now();
+  animId=requestAnimationFrame(loop);
+}
+document.getElementById('startBtn').addEventListener('click',startGame);
+document.getElementById('restartBtn').addEventListener('click',startGame);
+</script>
+</body>
+</html>
